@@ -1,15 +1,14 @@
-"""Load local project configuration from .env without exposing secrets in source."""
+"""Application configuration loaded from the project-local .env file."""
 
 import os
 from pathlib import Path
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = PROJECT_ROOT / ".env"
 
 
 def _load_env_file() -> None:
-    """Load simple KEY=VALUE entries from the project-local .env file."""
     if not ENV_FILE.exists():
         return
 
@@ -17,11 +16,8 @@ def _load_env_file() -> None:
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
-
         key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
 _load_env_file()
@@ -42,3 +38,6 @@ DATE_WANTED = required("DATE_WANTED")
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 CHECK_INTERVAL = int(os.getenv("CHECK_INTERVAL", "5"))
+CHROMEDRIVER_PATH = os.getenv(
+    "CHROMEDRIVER_PATH", str(PROJECT_ROOT / "chrome-driver" / "chromedriver")
+)
