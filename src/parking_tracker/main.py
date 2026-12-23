@@ -3,7 +3,7 @@
 import datetime
 import time
 
-from .config import CHECK_INTERVAL, DATE_WANTED
+from .config import settings
 from .monitor import ParkingMonitor
 from .notifier import send_notification
 
@@ -17,9 +17,9 @@ def main() -> None:
                 send_notification()
             else:
                 print(datetime.datetime.now())
-                print(f"Parking for {DATE_WANTED} is not available yet.")
+                print(f"Parking for {settings.date_wanted} is not available yet.")
                 print("+" * 50)
-            time.sleep(CHECK_INTERVAL)
+            time.sleep(settings.check_interval)
     except KeyboardInterrupt:
         print("Stopping parking monitor.")
     finally:

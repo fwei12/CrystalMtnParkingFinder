@@ -1,6 +1,9 @@
 """Application configuration loaded from the project-local .env file."""
 
 import os
+import re
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 
@@ -23,21 +26,70 @@ def _load_env_file() -> None:
 _load_env_file()
 
 
-def required(name: str) -> str:
+def _required(name: str) -> str:
     value = os.getenv(name)
     if not value:
         raise RuntimeError(f"Missing required configuration: {name}")
     return value
 
 
-URL = os.getenv("PARKING_URL", "https://parking.crystalmountainresort.com/")
-EMAIL = required("SMTP_EMAIL")
-PASSWORD = required("SMTP_PASSWORD")
-TO_EMAILS = required("NOTIFICATION_EMAILS")
-DATE_WANTED = required("DATE_WANTED")
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-CHECK_INTERVAL = int(os.getenv("CHECK_INTERVAL", "5"))
-CHROMEDRIVER_PATH = os.getenv(
-    "CHROMEDRIVER_PATH", str(PROJECT_ROOT / "chrome-driver" / "chromedriver")
-)
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@dataclass(frozen=True)
+class Settings:
+    parking_url: str
+    smtp_email: str
+    smtp_password: str
+    notification_emails: tuple[str, ...]
+    date_wanted: str
+    smtp_server: str
+    smtp_port: int
+    check_interval: int
+    chromedriver_path: str
+
+    @classmethod
+    def from_environment(cls) -> "Settings":
+        email = _required("SMTP_EMAIL")
+        recipients = tuple(
+            address.strip()
+            for address in _required("NOTIFICATION_EMAILS").split(",")
+            if address.strip()
+        )
+        date_wanted = _required("DATE_WANTED")
+
+        if not EMAIL_PATTERN.fullmatch(email):
+            raise ValueError("SMTP_EMAIL must be a valid email address")
+        if not recipients or any(not EMAIL_PATTERN.fullmatch(address) for address in recipients):
+            raise ValueError("NOTIFICATION_EMAILS must contain valid email addresses")
+        try:
+            datetime.fromisoformat(date_wanted.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("DATE_WANTED must be an ISO-8601 date/time") from exc
+
+        try:
+            smtp_port = int(os.getenv("SMTP_PORT", "587"))
+            check_interval = int(os.getenv("CHECK_INTERVAL", "5"))
+        except ValueError as exc:
+            raise ValueError("SMTP_PORT and CHECK_INTERVAL must be integers") from exc
+        if not 1 <= smtp_port <= 65535:
+            raise ValueError("SMTP_PORT must be between 1 and 65535")
+        if check_interval <= 0:
+            raise ValueError("CHECK_INTERVAL must be greater than zero")
+
+        return cls(
+            parking_url=os.getenv("PARKING_URL", "https://parking.crystalmountainresort.com/"),
+            smtp_email=email,
+            smtp_password=_required("SMTP_PASSWORD"),
+            notification_emails=recipients,
+            date_wanted=date_wanted,
+            smtp_server=os.getenv("SMTP_SERVER", "smtp.gmail.com"),
+            smtp_port=smtp_port,
+            check_interval=check_interval,
+            chromedriver_path=os.getenv(
+                "CHROMEDRIVER_PATH", str(PROJECT_ROOT / "chrome-driver" / "chromedriver")
+            ),
+        )
+
+
+settings = Settings.from_environment()
