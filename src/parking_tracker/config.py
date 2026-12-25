@@ -46,6 +46,8 @@ class Settings:
     smtp_server: str
     smtp_port: int
     check_interval: int
+    retry_count: int
+    retry_delay: int
     chromedriver_path: str
 
     @classmethod
@@ -70,12 +72,18 @@ class Settings:
         try:
             smtp_port = int(os.getenv("SMTP_PORT", "587"))
             check_interval = int(os.getenv("CHECK_INTERVAL", "5"))
+            retry_count = int(os.getenv("RETRY_COUNT", "3"))
+            retry_delay = int(os.getenv("RETRY_DELAY", "5"))
         except ValueError as exc:
-            raise ValueError("SMTP_PORT and CHECK_INTERVAL must be integers") from exc
+            raise ValueError(
+                "SMTP_PORT, CHECK_INTERVAL, RETRY_COUNT, and RETRY_DELAY must be integers"
+            ) from exc
         if not 1 <= smtp_port <= 65535:
             raise ValueError("SMTP_PORT must be between 1 and 65535")
         if check_interval <= 0:
             raise ValueError("CHECK_INTERVAL must be greater than zero")
+        if retry_count <= 0 or retry_delay < 0:
+            raise ValueError("RETRY_COUNT must be greater than zero and RETRY_DELAY cannot be negative")
 
         return cls(
             parking_url=os.getenv("PARKING_URL", "https://parking.crystalmountainresort.com/"),
@@ -86,6 +94,8 @@ class Settings:
             smtp_server=os.getenv("SMTP_SERVER", "smtp.gmail.com"),
             smtp_port=smtp_port,
             check_interval=check_interval,
+            retry_count=retry_count,
+            retry_delay=retry_delay,
             chromedriver_path=os.getenv(
                 "CHROMEDRIVER_PATH", str(PROJECT_ROOT / "chrome-driver" / "chromedriver")
             ),
