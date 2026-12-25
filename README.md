@@ -7,7 +7,8 @@ Monitors Crystal Mountain parking availability and sends an email notification.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install selenium
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 PYTHONPATH=src python -m parking_tracker.main
 ```
 
