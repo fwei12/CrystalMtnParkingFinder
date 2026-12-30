@@ -1,30 +1,21 @@
-"""Selenium-based parking availability checks."""
+"""HTTP-based parking availability checks."""
 
 import logging
 import time
+from datetime import datetime
 
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.by import By
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import WebDriverException, TimeoutException
+import requests
 
 from .config import settings
-
 
 logger = logging.getLogger(__name__)
 
 
 class ParkingMonitor:
+    """Query the resort's calendar endpoint without launching a browser."""
+
     def __init__(self) -> None:
-        options = Options()
-        options.add_argument("--headless")
-        self.driver = webdriver.Chrome(
-            service=Service(settings.chromedriver_path), options=options
-        )
-        self.wait = WebDriverWait(self.driver, timeout=15)
+        self.session = requests.Session()
 
     def __enter__(self) -> "ParkingMonitor":
         return self
@@ -33,32 +24,35 @@ class ParkingMonitor:
         self.close()
 
     def check_availability(self) -> bool:
+        target_date = datetime.fromisoformat(
+            settings.date_wanted.replace("Z", "+00:00")
+        ).date().isoformat()
+        url = f"{settings.parking_url.rstrip('/')}/events/"
+        params = {"rettype": "collective", "start": target_date, "end": target_date}
+
         for attempt in range(1, settings.retry_count + 1):
             try:
-                self.driver.get(settings.parking_url)
-                self.driver.refresh()
-                self.wait.until(EC.presence_of_element_located((By.ID, "calendar")))
-
-                available_dates = self.driver.find_elements(
-                    By.CSS_SELECTOR, "div.calendar_day.fc-available"
+                response = self.session.get(url, params=params, timeout=30)
+                response.raise_for_status()
+                events = response.json()
+                event = next(
+                    (item for item in events if item.get("start", "").startswith(target_date)),
+                    None,
                 )
-                return any(
-                    date.get_attribute("data-date") == settings.date_wanted
-                    for date in available_dates
+                if not event:
+                    return False
+                return (
+                    event.get("className") == "fc-available"
+                    or event.get("rv", {}).get("className") == "fc-available"
                 )
-            except (WebDriverException, TimeoutException) as exc:
+            except (requests.RequestException, ValueError, TypeError) as exc:
                 logger.warning(
-                    "Parking check failed (attempt %d/%d): %s",
-                    attempt,
-                    settings.retry_count,
-                    exc,
+                    "Parking API check failed (attempt %d/%d): %s",
+                    attempt, settings.retry_count, exc,
                 )
                 if attempt < settings.retry_count:
                     time.sleep(settings.retry_delay)
         return False
 
     def close(self) -> None:
-        try:
-            self.driver.quit()
-        except WebDriverException:
-            logger.warning("Error while closing the browser", exc_info=True)
+        self.session.close()

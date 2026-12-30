@@ -48,7 +48,6 @@ class Settings:
     check_interval: int
     retry_count: int
     retry_delay: int
-    chromedriver_path: str
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -96,9 +95,6 @@ class Settings:
             check_interval=check_interval,
             retry_count=retry_count,
             retry_delay=retry_delay,
-            chromedriver_path=os.getenv(
-                "CHROMEDRIVER_PATH", str(PROJECT_ROOT / "chrome-driver" / "chromedriver")
-            ),
         )
 
 
