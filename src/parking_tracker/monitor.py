@@ -14,8 +14,8 @@ logger = logging.getLogger(__name__)
 class ParkingMonitor:
     """Query the resort's calendar endpoint without launching a browser."""
 
-    def __init__(self) -> None:
-        self.session = requests.Session()
+    def __init__(self, session: requests.Session | None = None) -> None:
+        self.session = session or requests.Session()
 
     def __enter__(self) -> "ParkingMonitor":
         return self
@@ -35,16 +35,7 @@ class ParkingMonitor:
                 response = self.session.get(url, params=params, timeout=30)
                 response.raise_for_status()
                 events = response.json()
-                event = next(
-                    (item for item in events if item.get("start", "").startswith(target_date)),
-                    None,
-                )
-                if not event:
-                    return False
-                return (
-                    event.get("className") == "fc-available"
-                    or event.get("rv", {}).get("className") == "fc-available"
-                )
+                return self._is_target_available(events, target_date)
             except (requests.RequestException, ValueError, TypeError) as exc:
                 logger.warning(
                     "Parking API check failed (attempt %d/%d): %s",
@@ -53,6 +44,19 @@ class ParkingMonitor:
                 if attempt < settings.retry_count:
                     time.sleep(settings.retry_delay)
         return False
+
+    @staticmethod
+    def _is_target_available(events: list[dict], target_date: str) -> bool:
+        event = next(
+            (item for item in events if item.get("start", "").startswith(target_date)),
+            None,
+        )
+        if not event:
+            return False
+        return (
+            event.get("className") == "fc-available"
+            or event.get("rv", {}).get("className") == "fc-available"
+        )
 
     def close(self) -> None:
         self.session.close()

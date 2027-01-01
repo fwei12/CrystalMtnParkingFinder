@@ -48,6 +48,12 @@ To send a test notification:
 PYTHONPATH=src python scripts/email_test.py
 ```
 
+Run the test suite with:
+
+```bash
+PYTHONPATH=src pytest
+```
+
 Press `Ctrl+C` to stop the monitor. It logs availability checks, retries, and
 notifications to the terminal.
 
